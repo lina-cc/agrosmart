@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AgroSmart Brand Colors -->
+    <color name="primary">#1B5E20</color> <!-- Forest Green -->
+    <color name="primary_dark">#0D3B13</color>
+    <color name="primary_light">#4C8C4A</color>
+    <color name="accent">#2E7D32</color>
+
+    <color name="surface">#F5F7F6</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="text_main">#1E293B</color>
+    <color name="text_muted">#64748B</color>
+
+    <!-- Status Colors -->
+    <color name="status_ok">#2E7D32</color> <!-- Green -->
+    <color name="status_warning">#F57C00</color> <!-- Orange -->
+    <color name="status_danger">#D32F2F</color> <!-- Red -->
+    <color name="status_info">#0288D1</color> <!-- Blue -->
+    <color name="status_uv">#7B1FA2</color> <!-- UV Purple -->
+
+    <!-- Sensor Specific -->
+    <color name="temp_color">#FF7043</color>
+    <color name="hum_color">#29B6F6</color>
+    <color name="light_color">#FFA726</color>
+</resources>
+

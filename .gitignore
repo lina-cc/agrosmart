@@ -1,0 +1,26 @@
+# Gradle & Android Studio
+.gradle/
+**/.gradle/
+build/
+**/build/
+local.properties
+**/local.properties
+.idea/
+**/.idea/
+*.iml
+**/*.iml
+.cxx/
+**/.cxx/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Office temporary lock files
+~$*
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db

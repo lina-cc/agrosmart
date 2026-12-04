@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">AgroSmart IoT</string>
+    <string name="title_dashboard">Monitoreo de Microclima</string>
+    <string name="subtitle_dashboard">Invernadero Automatizado (Dual Arduino)</string>
+    <string name="bt_disconnected">Desconectado</string>
+    <string name="bt_connecting">Conectando…</string>
+    <string name="bt_connected">Conectado</string>
+    <string name="btn_connect">Conectar Bluetooth</string>
+    <string name="btn_disconnect">Desconectar</string>
+    <string name="switch_simulation">Modo Simulación</string>
+    <string name="section_sensors">Sensores de Campo (Arduino #1)</string>
+    <string name="section_actuators">Actuadores y Control (Arduino #2)</string>
+    <string name="label_temp">Temperatura (TMP36)</string>
+    <string name="label_hum">Humedad de Suelo</string>
+    <string name="label_light">Radiación Solar (LDR)</string>
+    <string name="label_servo">Tragaluz (Servomotor)</string>
+    <string name="label_led">Iluminación Fotosintética (LED UV)</string>
+    <string name="label_buzzer">Alarma Acústica (Buzzer)</string>
+    <string name="label_raw_data">Monitor Serial (Trama en Vivo)</string>
+</resources>
+
