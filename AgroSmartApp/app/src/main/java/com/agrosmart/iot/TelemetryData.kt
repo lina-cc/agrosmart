@@ -1,20 +1,32 @@
 package com.agrosmart.iot
 
+import com.agrosmart.iot.protocol.TelemetryProtocol
+
 data class TelemetryData(
     val tempC: Int,
     val humedad: Int,
     val nivelLuz: Int,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val mode: String = "AUTO",
+    val servoStateOverride: Boolean? = null,
+    val ledStateOverride: Boolean? = null,
+    val buzzerStateOverride: Boolean? = null,
+    val seq: Int = -1,
+    val integrityStatus: TelemetryProtocol.IntegrityStatus = TelemetryProtocol.IntegrityStatus.VALID_CRC8,
+    val isBufferedFromMcu: Boolean = false,
+    val sourceDevice: String = "HC-05",
+    val synced: Boolean = false,
+    val id: Long = 0L
 ) {
-    // Reglas ciberfísicas según Informe AgroSmart (Sección 6.2)
+    // Reglas ciberfísicas AgroSmart (en modo MANUAL prevalece el estado reportado por el actuador)
     val isServoOpen: Boolean
-        get() = tempC > 28 || humedad > 75
+        get() = servoStateOverride ?: (tempC > 28 || humedad > 75)
 
     val isLedOn: Boolean
-        get() = nivelLuz < 300
+        get() = ledStateOverride ?: (nivelLuz < 300)
 
     val isBuzzerAlert: Boolean
-        get() = tempC < 10 || tempC > 38
+        get() = buzzerStateOverride ?: (tempC < 10 || tempC > 38)
 
     val tempStatus: String
         get() = when {
@@ -37,59 +49,13 @@ data class TelemetryData(
 
     companion object {
         /**
-         * Parsea una trama serial.
-         * Soporta:
-         * 1. Protocolo Formal Delimitado: <T:24,H:68,L:720>
-         * 2. Formato Monitor Serie Debug: "Temp: 24 °C | Humedad: 68 % | Luz (LDR): 720"
+         * Mantiene compatibilidad directa con invocaciones simples delegando al protocolo seguro CRC-8.
          */
-        fun parse(rawLine: String): TelemetryData? {
-            val line = rawLine.trim()
-
-            // 1. Caso Formato Formal: <T:24,H:68,L:720>
-            if (line.contains("<") && line.contains(">")) {
-                val start = line.indexOf('<')
-                val end = line.indexOf('>', start)
-                if (end > start) {
-                    val content = line.substring(start + 1, end)
-                    // Ej: T:24,H:68,L:720
-                    var temp: Int? = null
-                    var hum: Int? = null
-                    var light: Int? = null
-
-                    val parts = content.split(",")
-                    for (part in parts) {
-                        val clean = part.trim()
-                        if (clean.startsWith("T:")) temp = clean.substring(2).trim().toIntOrNull()
-                        else if (clean.startsWith("H:")) hum = clean.substring(2).trim().toIntOrNull()
-                        else if (clean.startsWith("L:")) light = clean.substring(2).trim().toIntOrNull()
-                    }
-
-                    if (temp != null && hum != null && light != null) {
-                        return TelemetryData(temp, hum, light)
-                    }
-                }
+        fun parse(rawLine: String, sourceDevice: String = "HC-05"): TelemetryData? {
+            return when (val frame = TelemetryProtocol.parseIncomingLine(rawLine, sourceDevice)) {
+                is TelemetryProtocol.IncomingFrame.Telemetry -> frame.data
+                else -> null
             }
-
-            // 2. Caso Formato Monitor Serie Debug:
-            // "Temp: 24 °C | Humedad: 68 % | Luz (LDR): 720"
-            try {
-                val tempRegex = Regex("""Temp:\s*(-?\d+)""")
-                val humRegex = Regex("""Humedad:\s*(\d+)""")
-                val luzRegex = Regex("""Luz(?:\s*\(LDR\))?:\s*(\d+)""")
-
-                val tMatch = tempRegex.find(line)?.groupValues?.get(1)?.toIntOrNull()
-                val hMatch = humRegex.find(line)?.groupValues?.get(1)?.toIntOrNull()
-                val lMatch = luzRegex.find(line)?.groupValues?.get(1)?.toIntOrNull()
-
-                if (tMatch != null && hMatch != null && lMatch != null) {
-                    return TelemetryData(tMatch, hMatch, lMatch)
-                }
-            } catch (e: Exception) {
-                // Ignore parse errors
-            }
-
-            return null
         }
     }
 }
-

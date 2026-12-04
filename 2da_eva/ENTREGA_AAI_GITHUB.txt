@@ -1,0 +1,45 @@
+INACAP - Aplicaciones Moviles para IoT (TI3V42)
+Evaluacion Sumativa Unidades 2 y 3 (ES2)
+Proyecto: AgroSmart IoT v2.0
+
+Integrantes:
+- Oscar Hernandez
+- Catalina Caris
+
+Docente: Emilio Soto
+Fecha: Diciembre 2026
+
+============================================================
+ENLACE AL REPOSITORIO GITHUB (CODIGO Y DOCUMENTACION)
+============================================================
+https://github.com/lina-cc/agrosmart
+
+============================================================
+CONTENIDO DEL REPOSITORIO
+============================================================
+1. AgroSmartApp/       -> Aplicacion movil Android (Android Studio + Kotlin)
+                          - Login SQLite cifrado PBKDF2-HMAC-SHA256 + RBAC
+                          - KeyStore AES-256-GCM + ISO/IEC 27400
+                          - Comunicacion Bluetooth SPP bidireccional (Cliente + Modo Nodo 2do Android)
+                          - Integridad CRC-8 (poly 0x07), reconexion automatica (backoff exponencial)
+                          - Buffer temporal SQLite FIFO (5.000 reg.) + Sync externo HTTPS/TLS
+                          - Optimizacion energetica (Perfiles Normal / Eco / Critico)
+                          - Pruebas unitarias JUnit (src/test/)
+
+2. firmware/           -> Firmware microcontrolador Arduino Uno R3 (.ino)
+                          - AgroSmart_Nodo_Integrado_U3.ino (1 Arduino + HC-05)
+                          - AgroSmart_Dual_Arduino1_Campo.ino y Arduino2_Control.ino
+                          - Envio/recepcion serial bidireccional con CRC-8 y token TOK:AGRO26
+                          - Buffer circular SRAM (32 tramas) + EEPROM + SLEEP_MODE_IDLE
+
+3. mockups/            -> 6 mockups detallados de pantallas UI (Splash, Login, Dashboard,
+                          Bluetooth/Nodo, Historial/Sync HTTPS, Consola CRC-8)
+
+4. 2da_eva/            -> Informe Tecnico ES2 (Informe_Sumativa_ES2_AgroSmart_IoT.docx),
+                          figuras tecnicas, guia de defensa y rubrica trazada (29 criterios / 60 pts)
+
+============================================================
+CREDENCIALES DE PRUEBA (SQLITE CIFRADO PBKDF2)
+============================================================
+- Rol ADMIN:    usuario = admin    | contrasena = AgroAdmin2026!
+- Rol OPERARIO: usuario = operario | contrasena = Campo2026!
