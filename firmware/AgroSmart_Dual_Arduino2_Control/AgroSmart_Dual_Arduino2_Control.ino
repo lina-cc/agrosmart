@@ -58,14 +58,27 @@ uint8_t crc8_calc(const char* data) {
   return crc;
 }
 
-uint8_t hexByte(const char* h) {
-  auto v = [](char c) -> uint8_t {
-    if (c >= '0' && c <= '9') return (uint8_t)(c - '0');
-    if (c >= 'A' && c <= 'F') return (uint8_t)(c - 'A' + 10);
-    if (c >= 'a' && c <= 'f') return (uint8_t)(c - 'a' + 10);
-    return 0;
-  };
-  return (uint8_t)((v(h[0]) << 4) | v(h[1]));
+int8_t hexNibble(char c) {
+  if (c >= '0' && c <= '9') return (int8_t)(c - '0');
+  if (c >= 'A' && c <= 'F') return (int8_t)(c - 'A' + 10);
+  if (c >= 'a' && c <= 'f') return (int8_t)(c - 'a' + 10);
+  return -1;
+}
+
+bool parseHexByte(const char* h, uint8_t& out) {
+  int8_t hi = hexNibble(h[0]);
+  int8_t lo = hexNibble(h[1]);
+  if (hi < 0 || lo < 0) return false;
+  out = (uint8_t)((hi << 4) | lo);
+  return true;
+}
+
+bool isTokenExactMatch(const char* fieldsStr) {
+  const char* tokPtr = strstr(fieldsStr, "TOK:");
+  if (tokPtr == NULL) return false;
+  const char* val = tokPtr + 4;
+  size_t len = strlen(AUTH_TOKEN);
+  return (strncmp(val, AUTH_TOKEN, len) == 0) && (val[len] == '\0' || val[len] == ',');
 }
 
 void sendBtFramed(const char* payload) {
@@ -86,17 +99,28 @@ void applyActuators() {
 }
 
 void processIncomingFrame(char* inner, bool fromBluetooth) {
+  bool crcVerified = false;
   char* ck = strstr(inner, "*CK:");
-  if (ck != NULL && strlen(ck) >= 6) {
+  if (ck != NULL) {
+    if (strlen(ck) < 6) {
+      if (fromBluetooth) sendBtFramed("ACK:CRC,ERR_CRC_FMT,SEQ:0");
+      return;
+    }
     *ck = '\0';
-    if (hexByte(ck + 4) != crc8_calc(inner)) {
+    uint8_t rxCrc = 0;
+    if (!parseHexByte(ck + 4, rxCrc) || rxCrc != crc8_calc(inner)) {
       if (fromBluetooth) sendBtFramed("ACK:CRC,ERR_CRC,SEQ:0");
       return;
     }
+    crcVerified = true;
   }
 
-  // Caso 1: Comando desde la App Android
+  // Caso 1: Comando desde la App Android (exige CRC-8 válido obligatorio bajo ISO 27400)
   if (strncmp(inner, "CMD:", 4) == 0) {
+    if (!crcVerified) {
+      if (fromBluetooth) sendBtFramed("ACK:PARSE,ERR_NO_CRC,SEQ:0");
+      return;
+    }
     char* cmdStart = inner + 4;
     char* comma = strchr(cmdStart, ',');
     if (!comma) return;
@@ -104,8 +128,7 @@ void processIncomingFrame(char* inner, bool fromBluetooth) {
     int seq = 0;
     char* seqPtr = strstr(comma + 1, "SEQ:");
     if (seqPtr) seq = atoi(seqPtr + 4);
-    char* tokPtr = strstr(comma + 1, "TOK:");
-    if (!tokPtr || strncmp(tokPtr + 4, AUTH_TOKEN, strlen(AUTH_TOKEN)) != 0) {
+    if (!isTokenExactMatch(comma + 1)) {
       char ack[64];
       snprintf(ack, sizeof(ack), "ACK:%s,ERR_AUTH,SEQ:%d", cmdStart, seq);
       sendBtFramed(ack);
@@ -120,6 +143,7 @@ void processIncomingFrame(char* inner, bool fromBluetooth) {
     else if (strcmp(cmdStart, "LED:OFF") == 0) { modoManual = true; manualLed = false; }
     else if (strcmp(cmdStart, "BUZZER:MUTE") == 0) { buzzerSilenciado = true; buzzerTest = false; }
     else if (strcmp(cmdStart, "BUZZER:TEST") == 0) { buzzerSilenciado = false; buzzerTest = true; }
+    else if (strcmp(cmdStart, "FAILSAFE:RESET") == 0) { modoManual = false; buzzerSilenciado = false; buzzerTest = false; }
     else if (strncmp(cmdStart, "POWER:", 6) == 0 || strcmp(cmdStart, "SYNC_BUF:ALL") == 0 || strcmp(cmdStart, "PING:STATUS") == 0) {
       // Reenvía el comando autenticado hacia Arduino #1 por Serial
       char fwd[96];
@@ -127,6 +151,11 @@ void processIncomingFrame(char* inner, bool fromBluetooth) {
       char out[112];
       snprintf(out, sizeof(out), "<%s*CK:%02X>", fwd, crc8_calc(fwd));
       Serial.println(out);
+    } else {
+      char ack[64];
+      snprintf(ack, sizeof(ack), "ACK:%s,ERR_UNKNOWN,SEQ:%d", cmdStart, seq);
+      sendBtFramed(ack);
+      return;
     }
 
     applyActuators();

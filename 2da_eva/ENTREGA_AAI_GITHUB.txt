@@ -35,8 +35,8 @@ CONTENIDO DEL REPOSITORIO
 3. mockups/            -> 6 mockups detallados de pantallas UI (Splash, Login, Dashboard,
                           Bluetooth/Nodo, Historial/Sync HTTPS, Consola CRC-8)
 
-4. 2da_eva/            -> Informe Tecnico ES2 (Informe_Sumativa_ES2_AgroSmart_IoT.docx),
-                          figuras tecnicas, guia de defensa y rubrica trazada (29 criterios / 60 pts)
+4. 2da_eva/            -> Informe Tecnico ES2 (Informe_Sumativa_ES2_AgroSmart_IoT.docx y .pdf),
+                          figuras tecnicas y guia de defensa
 
 ============================================================
 CREDENCIALES DE PRUEBA (SQLITE CIFRADO PBKDF2)

@@ -83,6 +83,9 @@ bool appConectada = false;
 unsigned long intervaloMuestreoMs = 1500UL; // NORMAL=1500, ECO=5000, LOW=10000
 unsigned long ultimoMuestreoMs = 0UL;
 unsigned long ultimoHeartbeatMs = 0UL;
+unsigned long ultimaEepromMs = 0UL;
+const unsigned long EEPROM_MIN_INTERVAL_MS = 60000UL; // Protección desgaste EEPROM (100k ciclos)
+bool alertaCriticaActiva = false;
 uint16_t secuenciaTx = 0;
 
 // Buffers de recepción serial (sin String dinámico para evitar fragmentación de SRAM)
@@ -112,14 +115,27 @@ uint8_t crc8_calc(const char* data) {
   return crc;
 }
 
-uint8_t parseHexByte(const char* hexStr) {
-  auto hexVal = [](char c) -> uint8_t {
-    if (c >= '0' && c <= '9') return (uint8_t)(c - '0');
-    if (c >= 'A' && c <= 'F') return (uint8_t)(c - 'A' + 10);
-    if (c >= 'a' && c <= 'f') return (uint8_t)(c - 'a' + 10);
-    return 0;
-  };
-  return (uint8_t)((hexVal(hexStr[0]) << 4) | hexVal(hexStr[1]));
+int8_t hexNibble(char c) {
+  if (c >= '0' && c <= '9') return (int8_t)(c - '0');
+  if (c >= 'A' && c <= 'F') return (int8_t)(c - 'A' + 10);
+  if (c >= 'a' && c <= 'f') return (int8_t)(c - 'a' + 10);
+  return -1;
+}
+
+bool parseHexByte(const char* hexStr, uint8_t& out) {
+  int8_t hi = hexNibble(hexStr[0]);
+  int8_t lo = hexNibble(hexStr[1]);
+  if (hi < 0 || lo < 0) return false;
+  out = (uint8_t)((hi << 4) | lo);
+  return true;
+}
+
+bool isTokenExactMatch(const char* fieldsStr) {
+  const char* tokPtr = strstr(fieldsStr, "TOK:");
+  if (tokPtr == NULL) return false;
+  const char* val = tokPtr + 4;
+  size_t len = strlen(AUTH_TOKEN);
+  return (strncmp(val, AUTH_TOKEN, len) == 0) && (val[len] == '\0' || val[len] == ',');
 }
 
 void sendFramedLine(const char* payload) {
@@ -208,7 +224,11 @@ void processCommandFrame(char* inner) {
   }
 
   *ckPtr = '\0'; // Separa payload de checksum
-  uint8_t rxCrc = parseHexByte(ckPtr + 4);
+  uint8_t rxCrc = 0;
+  if (!parseHexByte(ckPtr + 4, rxCrc)) {
+    sendAck("CRC", "ERR_CRC_FMT", 0);
+    return;
+  }
   uint8_t calcCrc = crc8_calc(inner);
   if (rxCrc != calcCrc) {
     sendAck("CRC", "ERR_CRC", 0);
@@ -231,8 +251,7 @@ void processCommandFrame(char* inner) {
     seq = atoi(seqPtr + 4);
   }
 
-  char* tokPtr = strstr(comma1 + 1, "TOK:");
-  if (tokPtr == NULL || strncmp(tokPtr + 4, AUTH_TOKEN, strlen(AUTH_TOKEN)) != 0) {
+  if (!isTokenExactMatch(comma1 + 1)) {
     sendAck(cmdStart, "ERR_AUTH", seq);
     return;
   }
@@ -389,13 +408,20 @@ void loop() {
 
     servoTragaluz.write(abrirServo ? 90 : 0);
     digitalWrite(PIN_LED_UV, encenderLed ? HIGH : LOW);
+    bool tempCritica = (tempC < 10 || tempC > 38);
     if (alertaBuzzer) {
       tone(PIN_BUZZER, 1000, 200);
-      if (tempC < 10 || tempC > 38) {
-        persistCriticalAlertEeprom(tempC, humedad);
-      }
     } else {
       noTone(PIN_BUZZER);
+    }
+    if (tempCritica) {
+      if (!alertaCriticaActiva || (now - ultimaEepromMs >= EEPROM_MIN_INTERVAL_MS)) {
+        persistCriticalAlertEeprom(tempC, humedad);
+        ultimaEepromMs = now;
+        alertaCriticaActiva = true;
+      }
+    } else {
+      alertaCriticaActiva = false;
     }
 
     secuenciaTx = (secuenciaTx + 1) % 10000;

@@ -50,14 +50,27 @@ uint8_t crc8_calc(const char* data) {
   return crc;
 }
 
-uint8_t hexByte(const char* h) {
-  auto v = [](char c) -> uint8_t {
-    if (c >= '0' && c <= '9') return (uint8_t)(c - '0');
-    if (c >= 'A' && c <= 'F') return (uint8_t)(c - 'A' + 10);
-    if (c >= 'a' && c <= 'f') return (uint8_t)(c - 'a' + 10);
-    return 0;
-  };
-  return (uint8_t)((v(h[0]) << 4) | v(h[1]));
+int8_t hexNibble(char c) {
+  if (c >= '0' && c <= '9') return (int8_t)(c - '0');
+  if (c >= 'A' && c <= 'F') return (int8_t)(c - 'A' + 10);
+  if (c >= 'a' && c <= 'f') return (int8_t)(c - 'a' + 10);
+  return -1;
+}
+
+bool parseHexByte(const char* h, uint8_t& out) {
+  int8_t hi = hexNibble(h[0]);
+  int8_t lo = hexNibble(h[1]);
+  if (hi < 0 || lo < 0) return false;
+  out = (uint8_t)((hi << 4) | lo);
+  return true;
+}
+
+bool isTokenExactMatch(const char* fieldsStr) {
+  const char* tokPtr = strstr(fieldsStr, "TOK:");
+  if (tokPtr == NULL) return false;
+  const char* val = tokPtr + 4;
+  size_t len = strlen(AUTH_TOKEN);
+  return (strncmp(val, AUTH_TOKEN, len) == 0) && (val[len] == '\0' || val[len] == ',');
 }
 
 void sendFramed(const char* payload) {
@@ -93,9 +106,10 @@ void handleCmd(char* inner) {
   char* ck = strstr(inner, "*CK:");
   if (!ck || strlen(ck) < 6) return;
   *ck = '\0';
-  if (hexByte(ck + 4) != crc8_calc(inner)) return;
+  uint8_t rxCrc = 0;
+  if (!parseHexByte(ck + 4, rxCrc) || rxCrc != crc8_calc(inner)) return;
   if (strncmp(inner, "CMD:", 4) != 0) return;
-  if (!strstr(inner, AUTH_TOKEN)) return;
+  if (!isTokenExactMatch(inner + 4)) return;
 
   enlaceActivo = true;
   ultimoPingMs = millis();
